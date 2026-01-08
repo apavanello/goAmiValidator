@@ -1,0 +1,15 @@
+aws:
+  profile: "default"
+  region: "us-east-1"
+
+ssm:
+  prefixes:
+    - "/seg/golden/linux/"
+    - "/seg/golden/windows/"
+
+ec2:
+  filters:
+    - name: "tag:Environment"
+      values: ["Production", "Staging"]
+    - name: "instance-state-name"
+      values: ["running"]
