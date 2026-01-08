@@ -13,3 +13,6 @@ ec2:
       values: ["Production", "Staging"]
     - name: "instance-state-name"
       values: ["running"]
+  exclude_filters:
+    - name: "tag:Component"
+      values: ["Legacy", "DoNotPatch"]

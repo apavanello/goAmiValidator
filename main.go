@@ -29,7 +29,8 @@ type Config struct {
 		Prefixes []string `yaml:"prefixes"`
 	} `yaml:"ssm"`
 	EC2 struct {
-		Filters []FilterConfig `yaml:"filters"`
+		Filters        []FilterConfig `yaml:"filters"`
+		ExcludeFilters []FilterConfig `yaml:"exclude_filters"`
 	} `yaml:"ec2"`
 }
 
@@ -256,6 +257,39 @@ func main() {
 	for _, inst := range instances {
 		// Refactor 1: AWS Safe Accessors
 		instanceID := aws.ToString(inst.InstanceId)
+
+		// Refactor 3: Negative Filtering (Client-Side)
+		shouldSkip := false
+		for _, ef := range appConfig.EC2.ExcludeFilters {
+			// Handle tag matching: "tag:Key"
+			if strings.HasPrefix(ef.Name, "tag:") {
+				tagKey := strings.TrimPrefix(ef.Name, "tag:")
+
+				// Check if instance has this tag and if its value is in the excluded list
+				for _, t := range inst.Tags {
+					if aws.ToString(t.Key) == tagKey {
+						tagVal := aws.ToString(t.Value)
+						for _, badVal := range ef.Values {
+							if tagVal == badVal {
+								shouldSkip = true
+								break
+							}
+						}
+					}
+					if shouldSkip {
+						break
+					}
+				}
+			}
+			if shouldSkip {
+				break
+			}
+		}
+
+		if shouldSkip {
+			continue
+		}
+
 		imageId := aws.ToString(inst.ImageId)
 
 		// Get Name tag using safe logic
