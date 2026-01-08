@@ -347,6 +347,47 @@ func main() {
 		f.SetCellValue(sheet, fmt.Sprintf("H%d", row), r.Status)
 	}
 
+	// 6. Output Generation - Sheet 2: AMI Reference
+	refSheet := "AMI Reference"
+	f.NewSheet(refSheet)
+
+	// Extract all AMIs
+	var allAmis []AmiData
+	for _, d := range amiTruthMap {
+		allAmis = append(allAmis, d)
+	}
+
+	// Sort: Category ASC, Version DESC
+	sort.Slice(allAmis, func(i, j int) bool {
+		if allAmis[i].Category != allAmis[j].Category {
+			return allAmis[i].Category < allAmis[j].Category
+		}
+		// Category is same, compare Version DESC
+		// We re-parse here. In a larger app, we might cache the *version.Version in the struct.
+		v1, err1 := version.NewVersion(allAmis[i].Version)
+		v2, err2 := version.NewVersion(allAmis[j].Version)
+
+		// Simple fallback if parsing fails (shouldn't happen given Phase A logic)
+		if err1 != nil || err2 != nil {
+			return allAmis[i].Version > allAmis[j].Version
+		}
+		return v1.GreaterThan(v2)
+	})
+
+	refHeaders := []string{"Category", "Version", "AMI ID", "Is Latest"}
+	for i, h := range refHeaders {
+		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
+		f.SetCellValue(refSheet, cell, h)
+	}
+
+	for i, ami := range allAmis {
+		row := i + 2
+		f.SetCellValue(refSheet, fmt.Sprintf("A%d", row), ami.Category)
+		f.SetCellValue(refSheet, fmt.Sprintf("B%d", row), ami.Version)
+		f.SetCellValue(refSheet, fmt.Sprintf("C%d", row), ami.AmiID)
+		f.SetCellValue(refSheet, fmt.Sprintf("D%d", row), ami.IsLatest)
+	}
+
 	fileName := "compliance_report.xlsx"
 	if err := f.SaveAs(fileName); err != nil {
 		log.Fatalf("Error saving Excel file: %v", err)
